@@ -3078,7 +3078,7 @@ const POND_RIPPLE_FRAGMENT_SHADER = `
 // DREAMSCAPE ENGINE CLASS
 // ============================================================
 export class DreamscapeEngine {
-  constructor(container, { onTitleChange, lockedDpr = null, tempo = 1.0 } = {}) {
+  constructor(container, { onTitleChange, lockedDpr = null, tempo = 1.0, obsMode = false, alwaysRender = true } = {}) {
     this.container = container;
     this.onTitleChange = typeof onTitleChange === 'function' ? onTitleChange : null;
     this.lockedDpr = Number.isFinite(lockedDpr) && lockedDpr > 0
@@ -3088,6 +3088,11 @@ export class DreamscapeEngine {
       ? Math.min(Math.max(tempo, 0.2), 2.5)
       : 1.0;
 
+    this.isObs = Boolean(
+      obsMode ||
+      (typeof window !== 'undefined' && (window.obsstudio || /\bOBS\b/i.test(navigator.userAgent || '')))
+    );
+    this.alwaysRender = Boolean(alwaysRender || this.isObs);
     this.isSoftwareGl = detectSoftwareWebGL();
     this.isRunning = false;
     this.isDisposed = false;
@@ -3298,8 +3303,13 @@ export class DreamscapeEngine {
 
     this._onResize = this._handleResize.bind(this);
     window.addEventListener('resize', this._onResize);
+    if (typeof ResizeObserver === 'function' && this.container) {
+      this._resizeObserver = new ResizeObserver(() => this._handleResize());
+      this._resizeObserver.observe(this.container);
+    }
 
-    if (!this.isSoftwareGl) {
+    // Avoid synchronous all-23-world shader compile spikes in OBS CEF off-screen rendering
+    if (!this.isSoftwareGl && !this.isObs) {
       this.renderer.compile(this.scene, this.camera);
     }
 
@@ -3346,7 +3356,7 @@ export class DreamscapeEngine {
   }
 
   _monitorPerformance(rawDt) {
-    if (this.isSoftwareGl || this.lockedDpr !== null || document.hidden) return;
+    if (this.isSoftwareGl || this.lockedDpr !== null || (document.hidden && !this.alwaysRender)) return;
     if (rawDt <= 0) return;
 
     // Clamp severe single-frame stalls so slow GPU frames still register and step down tier
@@ -3504,17 +3514,36 @@ export class DreamscapeEngine {
     return false;
   }
 
+  _getViewportSize() {
+    const w = Math.max(window.innerWidth || this.container?.clientWidth || 1920, 1);
+    const h = Math.max(window.innerHeight || this.container?.clientHeight || 1080, 1);
+    return { w, h };
+  }
+
   _initRenderer() {
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl && this.currentScale >= 0.8,
+    const useAntialias = !this.isObs && !this.isSoftwareGl && this.currentScale >= 0.8;
+    const primaryOpts = {
+      antialias: useAntialias,
       alpha: false,
-      powerPreference: 'high-performance',
-    });
+      preserveDrawingBuffer: true,
+      powerPreference: this.isObs ? 'default' : 'high-performance',
+    };
+    try {
+      this.renderer = new THREE.WebGLRenderer(primaryOpts);
+    } catch (_err) {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: false,
+        preserveDrawingBuffer: true,
+        powerPreference: 'default',
+      });
+    }
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.setPixelRatio(this.currentScale);
-    this.renderer.setSize(window.innerWidth, Math.max(window.innerHeight, 1), false);
+    const { w, h } = this._getViewportSize();
+    this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -9225,6 +9254,16 @@ export class DreamscapeEngine {
     this.perfWindowFrames = 0;
     this._lastFrameMs = performance.now();
     this._handleResize();
+    // Paint frame 0 immediately so OBS Browser Source captures a live visual right away
+    try {
+      this._update(0.016);
+      this.renderer.render(this.scene, this.camera);
+    } catch (err) {
+      if (!this._loggedTickErr) {
+        this._loggedTickErr = true;
+        console.error('[Gimme-TV] Initial frame error:', err);
+      }
+    }
     if (this.isSoftwareGl) {
       this._afterDraw(this._tick);
     } else {
@@ -9244,8 +9283,7 @@ export class DreamscapeEngine {
 
   _handleResize() {
     if (this.isDisposed) return;
-    const w = window.innerWidth;
-    const h = Math.max(window.innerHeight, 1);
+    const { w, h } = this._getViewportSize();
     const pr = this.currentScale;
     if (this._lastResizeW === w && this._lastResizeH === h && this._lastResizePr === pr) {
       return;
@@ -11068,8 +11106,8 @@ export class DreamscapeEngine {
 
   _tick = () => {
     if (!this.isRunning || this.isDisposed) return;
-    if (document.hidden) {
-      // Yield cleanly while tab is hidden so Chrome never accumulates stale GPU work
+    if (document.hidden && !this.alwaysRender) {
+      // Yield cleanly while tab is hidden in normal desktop browsing
       this.frameId = requestAnimationFrame(this._tick);
       return;
     }
@@ -11082,7 +11120,7 @@ export class DreamscapeEngine {
     } catch (err) {
       if (!this._loggedTickErr) {
         this._loggedTickErr = true;
-        console.error('[Dreamscape] Render frame error:', err);
+        console.error('[Gimme-TV] Render frame error:', err);
       }
     }
 
@@ -11097,6 +11135,10 @@ export class DreamscapeEngine {
     this.pause();
     this.isDisposed = true;
     window.removeEventListener('resize', this._onResize);
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
     if (this.renderer && this.renderer.domElement) {
       if (this._onContextLost) {
         this.renderer.domElement.removeEventListener('webglcontextlost', this._onContextLost, false);

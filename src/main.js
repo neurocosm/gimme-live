@@ -10,7 +10,7 @@ import { DreamscapeEngine } from './dreamscape.js';
  * Current Application Build Version
  * Format: v1.MMDDYYYY.HHmm (Eastern Time — America/New_York)
  */
-export const APP_BUILD_VERSION = 'v1.12152026.2159';
+export const APP_BUILD_VERSION = 'v1.12152026.2227';
 
 // Parse clean OBS / display URL query parameters
 function parseBroadcastConfig() {
@@ -39,6 +39,7 @@ function parseBroadcastConfig() {
     : 1.0;
 
   const autoReload = isTruthy(params.get('autoreload'));
+  const obsMode = isTruthy(params.get('obs'));
 
   return {
     clean,
@@ -47,6 +48,7 @@ function parseBroadcastConfig() {
     lockedDpr,
     tempo,
     autoReload,
+    obsMode,
   };
 }
 
@@ -96,15 +98,21 @@ if (watermarkEl && config.watermark) {
   watermarkEl.setAttribute('aria-hidden', 'false');
 }
 
-// Instantiate and start Dreamscape Engine immediately on boot
+// Instantiate and start visual engine immediately on boot
 let engine = null;
 if (stageEl) {
-  engine = new DreamscapeEngine(stageEl, {
-    onTitleChange: updateCaption,
-    lockedDpr: config.lockedDpr,
-    tempo: config.tempo,
-  });
-  engine.start();
+  try {
+    engine = new DreamscapeEngine(stageEl, {
+      onTitleChange: updateCaption,
+      lockedDpr: config.lockedDpr,
+      tempo: config.tempo,
+      obsMode: config.obsMode,
+      alwaysRender: true,
+    });
+    engine.start();
+  } catch (err) {
+    console.error('[Gimme-TV] WebGL initialization failed:', err);
+  }
 }
 
 // Auto-hide mouse cursor after 3 seconds of inactivity (clean OBS capture)
