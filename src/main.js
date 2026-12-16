@@ -10,7 +10,7 @@ import { DreamscapeEngine } from './dreamscape.js';
  * Current Application Build Version
  * Format: v1.MMDDYYYY.HHmm (Eastern Time — America/New_York)
  */
-export const APP_BUILD_VERSION = 'v1.12152026.2234';
+export const APP_BUILD_VERSION = 'v1.12162026.0631';
 
 // Parse clean OBS / display URL query parameters
 function parseBroadcastConfig() {
@@ -43,6 +43,7 @@ function parseBroadcastConfig() {
   const bridgeParam = params.get('bridge');
   const use2dBridge = bridgeParam === null ? null : isTruthy(bridgeParam);
   const debugMode = isTruthy(params.get('debug'));
+  const initialBackdrop = (params.get('backdrop') || '').trim() || null;
 
   return {
     clean,
@@ -54,6 +55,7 @@ function parseBroadcastConfig() {
     obsMode,
     use2dBridge,
     debugMode,
+    initialBackdrop,
   };
 }
 
@@ -115,6 +117,7 @@ if (stageEl) {
       obsMode: config.obsMode,
       alwaysRender: true,
       use2dBridge: config.use2dBridge,
+      initialBackdrop: config.initialBackdrop,
     });
     engine.start();
   } catch (err) {

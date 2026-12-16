@@ -5,7 +5,7 @@
  * never get stuck behind a stale HTML cache.
  */
 
-const BUILD_VERSION = 'v1.12152026.2234';
+const BUILD_VERSION = 'v1.12162026.0631';
 const SHELL_CACHE = `gimme-tv-shell-${BUILD_VERSION}`;
 
 const SHELL_ASSETS = [

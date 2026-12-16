@@ -203,10 +203,7 @@ const SHADER_WORLDS = [
   { id: 21, key: 'ukiyoeWaves', noun: 'Ukiyo', realm: 'sea', aquatic: true },
   { id: 22, key: 'peeledPaint', noun: 'Patina', realm: 'abstract', aquatic: false },
   { id: 23, key: 'mainframeBokeh', noun: 'Relay', realm: 'science', aquatic: false },
-  { id: 24, key: 'vortexAutumn', noun: 'Autumn Vortex', vortexMood: 'New England Autumn', realm: 'space', aquatic: false },
-  { id: 25, key: 'vortexIndependence', noun: 'Jubilee Vortex', vortexMood: 'Independence Day', realm: 'space', aquatic: false },
-  { id: 26, key: 'vortexCinco', noun: 'Fiesta Vortex', vortexMood: 'Cinco de Mayo', realm: 'space', aquatic: false },
-  { id: 27, key: 'vortexArizona', noun: 'Sonoran Vortex', vortexMood: 'Arizona Dusk', realm: 'space', aquatic: false },
+  { id: 24, key: 'spectralVortex', noun: 'Spectral Vortex', vortexMood: 'Spectral Vortex', realm: 'space', aquatic: false },
 ];
 
 // Layer 2: Atmosphere — Middle Environmental Layer Keys (0..12)
@@ -1712,24 +1709,22 @@ const BACKDROP_FRAGMENT_SHADER = `
   }
 
   // Worlds 24..27: Twisting Splatter-Paint Black Hole Galaxy Vortex
-  // Combines a deep starry black-hole event horizon with braided wet-on-wet paint-pour ribbons,
-  // puffy drifting nebula splatter clouds, and fine chalky/aerosol overspray stipple.
-  // Dedicated seasonal & regional palettes:
+  // Curated 6-pigment palette bank for Spectral Vortex (cycles smoothly through all 4 during its run)
   //   0 = New England Autumn, 1 = Independence Day, 2 = Cinco de Mayo, 3 = Arizona Dusk
-  vec3 renderSplatterVortex(vec2 p, float breathPool, float t, float themeIdx) {
-    float rt = uTime;
-
-    // 1. Curated 5-pigment + star-dust palette exclusive to each of the 4 vortex themes
-    vec3 cDeep, cRich, cMid, cBright, cCloud, cDust;
-    if (themeIdx < 0.5) {
-      // 0: New England Autumn — maple crimson, mulled apple-cider orange, golden birch, pine-slate dusk
+  void getSpectralVortexPalette(
+    float idx,
+    out vec3 cDeep, out vec3 cRich, out vec3 cMid,
+    out vec3 cBright, out vec3 cCloud, out vec3 cDust
+  ) {
+    if (idx < 0.5) {
+      // 0: New England Autumn — maple crimson, apple-cider orange, golden birch, pine-slate dusk
       cDeep   = vec3(0.14, 0.19, 0.14);
       cRich   = vec3(0.75, 0.17, 0.11);
       cMid    = vec3(0.84, 0.41, 0.12);
       cBright = vec3(0.88, 0.67, 0.24);
       cCloud  = vec3(0.68, 0.45, 0.34);
       cDust   = vec3(0.46, 0.58, 0.66);
-    } else if (themeIdx < 1.5) {
+    } else if (idx < 1.5) {
       // 1: Independence Day — July twilight navy, bunting crimson, rocket cobalt, sparkler silver-gold
       cDeep   = vec3(0.08, 0.15, 0.38);
       cRich   = vec3(0.78, 0.15, 0.22);
@@ -1737,8 +1732,8 @@ const BACKDROP_FRAGMENT_SHADER = `
       cBright = vec3(0.90, 0.85, 0.72);
       cCloud  = vec3(0.56, 0.68, 0.86);
       cDust   = vec3(0.78, 0.66, 0.36);
-    } else if (themeIdx < 2.5) {
-      // 2: Cinco de Mayo — hibiscus/papel-picado magenta, fresh lime emerald, marigold gold, Talavera turquoise
+    } else if (idx < 2.5) {
+      // 2: Cinco de Mayo — hibiscus magenta, fresh lime emerald, marigold gold, Talavera turquoise
       cDeep   = vec3(0.06, 0.23, 0.22);
       cRich   = vec3(0.82, 0.16, 0.38);
       cMid    = vec3(0.18, 0.66, 0.38);
@@ -1754,132 +1749,181 @@ const BACKDROP_FRAGMENT_SHADER = `
       cCloud  = vec3(0.32, 0.65, 0.64);
       cDust   = vec3(0.56, 0.44, 0.78);
     }
+  }
 
-    // Centered widescreen vortex hub with gentle organic orbital drift
-    vec2 center = vec2(0.0 + sin(rt * 0.045) * 0.06, 0.02 + cos(rt * 0.037) * 0.04);
-    vec2 q = p - center;
-    float r = length(q);
-    float ang = atan(q.y, q.x);
+  // World 24: Spectral Vortex — 3D obliquely tilted spiral universe (NGC 4414 perspective)
+  // Combines a foreshortened black-hole event horizon, braided wet-on-wet spiral arms,
+  // puffy drifting nebula splatter clouds, chalky aerosol stipple, and continuous 4-palette spectral drift.
+  vec3 renderSpectralVortex(vec2 p, float breathPool, float t) {
+    float rt = uTime;
 
-    // Fine chalky / aerosol overspray stipple grain (signature fuzzy spray-paint edge texture)
+    // 1. True 3D oblique ray-plane projection onto a tilted galactic disc (~54 deg inclination, ~28 deg diagonal roll)
+    vec2 center = vec2(sin(rt * 0.038) * 0.05, 0.07 + cos(rt * 0.031) * 0.035);
+    vec2 screenQ = p - center;
+
+    float rollAng = 0.48 + sin(rt * 0.021) * 0.045;
+    vec2 rolled = screenQ * rot(rollAng);
+
+    float tilt = 0.94 + sin(rt * 0.026) * 0.055;
+    float cosTilt = cos(tilt);
+    float sinTilt = sin(tilt);
+    float camDist = 4.2;
+    float denom = max(cosTilt * camDist - rolled.y * sinTilt, 0.45);
+    float gy = (rolled.y * camDist) / denom;
+    float gx = rolled.x * (camDist + gy * sinTilt) / camDist;
+
+    vec2 disc = vec2(gx, gy) * 0.86;
+    float r = length(disc);
+    float ang = atan(disc.y, disc.x);
+
+    // Subtle 3D depth cue: near foreground rim sweeps closer/richer while far receding rim softens into cosmic depth
+    float depthCue = clamp(1.06 - gy * 0.11, 0.80, 1.18);
+
+    // 2. Continuous smooth cycling across all 4 curated palettes (~35s per palette -> full 4-palette trip per stay)
+    // A gentle radial phase lag ripples the incoming palette outward along the spiral arms
+    float cyclePos = mod(rt * 0.0285 + clamp(r, 0.0, 1.5) * 0.10, 4.0);
+    float idxA = floor(cyclePos);
+    float idxB = mod(idxA + 1.0, 4.0);
+    float palBlend = smoothstep(0.08, 0.92, fract(cyclePos));
+
+    vec3 dA, rA, mA, bA, clA, duA;
+    vec3 dB, rB, mB, bB, clB, duB;
+    getSpectralVortexPalette(idxA, dA, rA, mA, bA, clA, duA);
+    getSpectralVortexPalette(idxB, dB, rB, mB, bB, clB, duB);
+
+    vec3 cDeep   = mix(dA,  dB,  palBlend);
+    vec3 cRich   = mix(rA,  rB,  palBlend);
+    vec3 cMid    = mix(mA,  mB,  palBlend);
+    vec3 cBright = mix(bA,  bB,  palBlend);
+    vec3 cCloud  = mix(clA, clB, palBlend);
+    vec3 cDust   = mix(duA, duB, palBlend);
+
+    // Fine chalky / aerosol overspray stipple grain in screen space (crisp uniform pixel texture)
     float stippleFine = hash21(floor(p * 230.0) + floor(rt * 0.35) * 0.07);
     float stippleMed  = hash21(floor(p * 115.0) + 17.3);
     float grain = paperGrain(p * 1.4);
     float sprayDither = (stippleFine * 0.65 + stippleMed * 0.35) - 0.5;
 
-    // 2. Deep obsidian space void + horizontal milky dust rift & multi-scale twinkling starfield
-    vec3 col = vec3(0.010, 0.011, 0.016);
-    float riftBand = exp(-pow((q.y + sin(q.x * 1.3 + rt * 0.02) * 0.16) * 2.6, 2.0));
-    float riftCloud = fbm2(q * 2.8 + vec2(rt * 0.015, -rt * 0.008));
-    col += cDust * riftBand * smoothstep(0.34, 0.82, riftCloud) * 0.22;
+    // 3. Un-tilted deep obsidian space void + soft galactic dust rift + multi-scale pinpoint starfield
+    vec3 col = vec3(0.009, 0.010, 0.015);
+    float riftBand = exp(-pow((rolled.y + sin(rolled.x * 1.3 + rt * 0.02) * 0.14) * 2.5, 2.0));
+    float riftCloud = fbm2(rolled * 2.4 + vec2(rt * 0.015, -rt * 0.008));
+    col += cDust * riftBand * smoothstep(0.32, 0.82, riftCloud) * 0.20;
 
-    // Crisp micro-stars & tiny colored paint-speckle dust motes in the dark space
-    vec2 starGrid1 = p * 46.0 + vec2(rt * 0.015, -rt * 0.010);
+    // Crisp un-tilted background micro-stars floating in deep space behind the tilted galaxy
+    vec2 starGrid1 = p * 46.0 + vec2(rt * 0.014, -rt * 0.009);
     vec2 sId1 = floor(starGrid1);
     vec2 sUv1 = fract(starGrid1) - 0.5;
     float sHash1 = hash21(sId1 + 3.1);
-    if (sHash1 > 0.90) {
+    if (sHash1 > 0.895) {
       vec2 sOff = vec2(hash21(sId1 + 11.7), hash21(sId1 + 29.3)) - 0.5;
       float sDist = length(sUv1 - sOff * 0.62);
       float twinkle = 0.55 + 0.45 * sin(rt * (1.2 + fract(sHash1 * 19.0) * 1.8) + sHash1 * 47.0);
       float starCore = exp(-sDist * 14.0) * twinkle;
-      vec3 starCol = sHash1 > 0.965 ? mix(vec3(0.95, 0.94, 0.90), cBright, 0.45)
-                   : (sHash1 > 0.935 ? mix(vec3(0.85, 0.92, 1.0), cCloud, 0.40) : mix(cDust, vec3(0.92), 0.35));
-      col += starCol * starCore * 0.72;
+      vec3 starCol = sHash1 > 0.965 ? mix(vec3(0.95, 0.94, 0.90), cBright, 0.42)
+                   : (sHash1 > 0.935 ? mix(vec3(0.85, 0.92, 1.0), cCloud, 0.38) : mix(cDust, vec3(0.92), 0.35));
+      col += starCol * starCore * 0.74;
     }
 
-    vec2 starGrid2 = p * 92.0 + vec2(-rt * 0.012, rt * 0.009);
+    vec2 starGrid2 = p * 92.0 + vec2(-rt * 0.011, rt * 0.008);
     vec2 sId2 = floor(starGrid2);
     vec2 sUv2 = fract(starGrid2) - 0.5;
     float sHash2 = hash21(sId2 + 51.4);
-    if (sHash2 > 0.925) {
+    if (sHash2 > 0.922) {
       float sDist2 = length(sUv2);
       float twinkle2 = 0.50 + 0.50 * sin(rt * 1.9 + sHash2 * 63.0);
-      col += mix(vec3(0.88, 0.90, 0.96), cMid, 0.30) * exp(-sDist2 * 16.0) * twinkle2 * 0.46;
+      col += mix(vec3(0.88, 0.90, 0.96), cMid, 0.28) * exp(-sDist2 * 16.0) * twinkle2 * 0.48;
     }
 
-    // 3. Outer drifting puffy splatter-paint nebula clouds framing the dark star alleys
-    vec2 cloudCoord = q * rot(rt * 0.016);
+    // 4. Outer drifting puffy splatter-paint galactic halo & flung nebula plumes on the tilted disc
+    vec2 cloudCoord = disc * rot(rt * 0.018);
     vec2 cWarp = vec2(
       fbm2(cloudCoord * 1.55 + vec2(rt * 0.018, 3.2)),
       fbm2(cloudCoord * 1.55 + vec2(-rt * 0.014, 9.4))
     ) - 0.5;
     float outerField = fbm2(cloudCoord * 1.85 + cWarp * 1.05 + vec2(1.4, -2.1));
     float puffDetail = fbm2(cloudCoord * 4.2 - cWarp * 0.9 + vec2(-rt * 0.012, rt * 0.010));
-    float radialOut = smoothstep(0.36, 0.92, r);
-    // Fuzzy spray-paint edge threshold dithered with fine overspray stipple
-    float outerShape = outerField * 0.72 + puffDetail * 0.34 - (1.0 - radialOut) * 0.26;
-    float outerMask = smoothstep(0.45, 0.73, outerShape + sprayDither * 0.14);
+    float discHaloFade = smoothstep(0.32, 0.72, r) * (1.0 - smoothstep(1.05, 1.72, r));
+    float outerShape = outerField * 0.72 + puffDetail * 0.34 - (1.0 - discHaloFade) * 0.32;
+    float outerMask = smoothstep(0.42, 0.72, outerShape + sprayDither * 0.14) * discHaloFade;
 
-    // Outward radial paint-splatter plumes & drifting droplets flung from the vortex arms
-    float splatterAngle = ang - rt * 0.032 + cWarp.x * 0.55;
-    float plumeRays = pow(0.5 + 0.5 * sin(splatterAngle * 5.0 + fbm2(q * 2.2) * 3.2), 2.1);
-    float plumeFade = smoothstep(0.28, 0.58, r) * (1.0 - smoothstep(0.75, 1.48, r));
-    float plumePuff = fbm2(vec2(ang * 2.1, r * 3.1 - rt * 0.055) + cWarp * 0.6);
-    float splatterMask = smoothstep(0.44, 0.72, plumeRays * 0.62 + plumePuff * 0.54 + sprayDither * 0.15) * plumeFade;
+    // Outward logarithmic spiral paint-splatter plumes flung from the tilted arms
+    float splatterAngle = ang + 2.35 * log(r + 0.26) - rt * 0.045 + cWarp.x * 0.50;
+    float plumeRays = pow(max(0.0, 0.5 + 0.5 * sin(splatterAngle * 3.0 + fbm2(disc * 2.2) * 2.8)), 2.0);
+    float plumeFade = smoothstep(0.28, 0.62, r) * (1.0 - smoothstep(0.88, 1.58, r));
+    float plumePuff = fbm2(vec2(ang * 2.2 + log(r + 0.25) * 1.8, r * 3.0 - rt * 0.055) + cWarp * 0.55);
+    float splatterMask = smoothstep(0.42, 0.72, plumeRays * 0.64 + plumePuff * 0.54 + sprayDither * 0.15) * plumeFade;
 
-    // Color each outer cloud bank organically across theme cloud, mid, rich & bright tones
+    // Color each outer cloud bank organically across cycling cloud, mid, rich & bright tones
     float cloudTone = fbm2(cloudCoord * 1.25 + vec2(7.3, -4.1));
     vec3 outerCloudCol = mix(cCloud, cRich, smoothstep(0.28, 0.62, cloudTone));
     outerCloudCol = mix(outerCloudCol, cMid, smoothstep(0.56, 0.86, puffDetail));
     outerCloudCol = mix(outerCloudCol, cBright, smoothstep(0.68, 0.94, outerField) * 0.55);
-    // Slightly dim outer cloud rims so dark space alleys stay dramatic
-    outerCloudCol *= (0.58 + 0.32 * smoothstep(0.42, 0.82, outerShape));
-    col = mix(col, outerCloudCol, clamp(outerMask * 0.82, 0.0, 0.88));
+    outerCloudCol *= (0.56 + 0.34 * smoothstep(0.40, 0.82, outerShape)) * depthCue;
+    col = mix(col, outerCloudCol, clamp(outerMask * 0.80, 0.0, 0.86));
 
     // Blend outward paint-splatter tendrils
     vec3 splatterCol = mix(cMid, cCloud, smoothstep(0.30, 0.75, plumePuff));
-    splatterCol = mix(splatterCol, cBright, smoothstep(0.65, 0.92, plumeRays) * 0.42);
-    col = mix(col, splatterCol * 0.82, clamp(splatterMask * 0.74, 0.0, 0.82));
+    splatterCol = mix(splatterCol, cBright, smoothstep(0.65, 0.92, plumeRays) * 0.45);
+    col = mix(col, splatterCol * 0.82 * depthCue, clamp(splatterMask * 0.74, 0.0, 0.82));
 
-    // 4. Central Twisting Multi-Ribbon Paint-Pour Accretion Vortex
-    // Differential gravitational swirl pulling wet paint inward around the dark event horizon
-    float swirlAngle = ang + 2.85 / (r + 0.22) - rt * 0.17;
+    // 5. Tilted Logarithmic Multi-Arm Spectral Spiral Accretion Disc (NGC 4414 flocculent arms + marbled paint ribbons)
+    float swirlAngle = ang + 3.25 * log(r + 0.22) + 0.95 / (r + 0.30) - rt * 0.16;
     vec2 swirlP = vec2(cos(swirlAngle), sin(swirlAngle)) * r;
     vec2 vortexWarp = vec2(
-      fbm2(swirlP * 2.4 + vec2(rt * 0.03, 1.7)),
-      fbm2(swirlP * 2.4 + vec2(-rt * 0.025, 6.3))
+      fbm2(swirlP * 2.5 + vec2(rt * 0.028, 1.7)),
+      fbm2(swirlP * 2.5 + vec2(-rt * 0.024, 6.3))
     ) - 0.5;
 
-    // Billowy scalloped outer edge of the paint vortex (like Image 1's cloud-lobe petals)
-    float lobeMod = fbm2(vec2(cos(ang * 3.0 - rt * 0.05), sin(ang * 3.0 - rt * 0.05)) * 1.9 + vortexWarp * 1.4);
-    float outerRadius = 0.62 + 0.24 * lobeMod + 0.08 * sin(ang * 6.0 + rt * 0.09);
-    float vortexOuter = 1.0 - smoothstep(outerRadius - 0.20, outerRadius + 0.16, r + sprayDither * 0.075);
+    // Soft billowy galactic edge tapering smoothly into deep space
+    float lobeMod = fbm2(vec2(cos(ang * 3.0 - rt * 0.04), sin(ang * 3.0 - rt * 0.04)) * 1.9 + vortexWarp * 1.35);
+    float outerRadius = 0.78 + 0.24 * lobeMod + 0.07 * sin(ang * 4.0 + log(r + 0.3) * 2.0 - rt * 0.08);
+    float vortexOuter = 1.0 - smoothstep(outerRadius - 0.26, outerRadius + 0.24, r + sprayDither * 0.08);
 
-    // Braided 4-ribbon marbled paint bands spiraling inward
-    float ribbonCoord = swirlAngle * 2.0 + fbm2(swirlP * 3.2 + vortexWarp * 1.6) * 3.8;
+    // Flocculent multi-arm spiral filaments + braided marbled paint ribbons
+    float ribbonCoord = swirlAngle * 2.0 + fbm2(swirlP * 3.4 + vortexWarp * 1.65) * 3.6;
+    float flocculent = fbm2(vec2(swirlAngle * 1.6, r * 5.2 - rt * 0.06) + vortexWarp * 1.2);
     float bandA = 0.5 + 0.5 * sin(ribbonCoord);
-    float bandB = 0.5 + 0.5 * sin(ribbonCoord * 1.5 + 2.15 + r * 3.2);
-    float bandC = 0.5 + 0.5 * sin(ribbonCoord * 2.0 - 1.35 - r * 4.5);
-    float paintMarble = fbm2(swirlP * 4.5 + vortexWarp * 2.0);
+    float bandB = 0.5 + 0.5 * sin(ribbonCoord * 1.5 + 2.15 + r * 3.0);
+    float bandC = 0.5 + 0.5 * sin(ribbonCoord * 2.5 - 1.35 - r * 4.2);
+    float paintMarble = fbm2(swirlP * 4.8 + vortexWarp * 2.0);
 
     vec3 vortexCol = mix(cDeep, cRich, smoothstep(0.18, 0.82, bandA));
-    vortexCol = mix(vortexCol, cMid, smoothstep(0.32, 0.84, bandB) * 0.86);
-    vortexCol = mix(vortexCol, cBright, smoothstep(0.52, 0.90, bandC) * 0.78);
-    vortexCol = mix(vortexCol, cCloud, smoothstep(0.58, 0.88, paintMarble) * smoothstep(0.28, 0.66, r) * 0.68);
-    // Subtle dark ink marbling thread weaving between bright paint ribbons (Image 2 touch)
-    float darkThread = smoothstep(0.76, 0.95, 0.5 + 0.5 * sin(ribbonCoord * 2.0 + 3.9));
-    vortexCol = mix(vortexCol, cDeep * 0.35, darkThread * 0.42);
+    vortexCol = mix(vortexCol, cMid, smoothstep(0.30, 0.84, bandB) * 0.86);
+    vortexCol = mix(vortexCol, cBright, smoothstep(0.50, 0.90, bandC * 0.72 + flocculent * 0.38) * 0.80);
+    vortexCol = mix(vortexCol, cCloud, smoothstep(0.56, 0.88, paintMarble) * smoothstep(0.26, 0.74, r) * 0.66);
 
-    // Inner rim glow hugging the black hole mouth + soft billowy body
-    float vortexBody = vortexOuter * smoothstep(0.10, 0.24, r + sprayDither * 0.03);
-    col = mix(col, vortexCol * (0.86 + 0.14 * breathPool), clamp(vortexBody * 0.94, 0.0, 0.96));
+    // Dark cosmic dust lanes & ink marbling threads weaving between the spiral arms (NGC 4414 signature)
+    float darkThread = smoothstep(0.70, 0.94, 0.5 + 0.5 * sin(ribbonCoord * 2.0 + 3.9 + flocculent * 1.8));
+    vortexCol = mix(vortexCol, cDeep * 0.26, darkThread * 0.52);
 
-    // 5. Deep Black-Hole Event Horizon Center with delicate thin inner paint wisp dipping into the void
-    float horizonHole = 1.0 - smoothstep(0.12, 0.24, r + (lobeMod - 0.5) * 0.035);
-    col = mix(col, vec3(0.006, 0.007, 0.011), horizonHole * 0.97);
+    // Gentle radial luminous falloff from inner accretion ring outward to wispy star-cloud rim
+    float radialLum = mix(1.08, 0.74, smoothstep(0.24, 0.96, r)) * depthCue;
+    float vortexBody = vortexOuter * smoothstep(0.11, 0.25, r + sprayDither * 0.03);
+    col = mix(col, vortexCol * radialLum * (0.86 + 0.14 * breathPool), clamp(vortexBody * 0.95, 0.0, 0.96));
 
-    // Haunting slender paint tongue curling softly inside the dark black-hole pupil (like Image 1)
-    float innerSpiral = pow(0.5 + 0.5 * sin(ang + 6.4 * r * 3.5 - rt * 0.28), 6.0);
+    // Delicate glowing accretion lip hugging the foreshortened event horizon
+    float rimGlow = exp(-pow((r - 0.215) / 0.055, 2.0)) * (0.65 + 0.35 * sin(ang * 2.0 - rt * 0.22));
+    col += mix(cBright, cCloud, 0.40) * rimGlow * 0.28 * depthCue;
+
+    // 6. Foreshortened Deep Black-Hole Event Horizon Center with delicate inner paint wisp dipping into the void
+    float horizonHole = 1.0 - smoothstep(0.125, 0.225, r + (lobeMod - 0.5) * 0.030);
+    col = mix(col, vec3(0.005, 0.006, 0.010), horizonHole * 0.98);
+
+    // Slender spiraling paint tongue curling softly inside the foreshortened black-hole pupil
+    float innerSpiral = pow(max(0.0, 0.5 + 0.5 * sin(ang + 6.4 * r * 3.5 - rt * 0.28)), 6.0);
     float innerWispMask = smoothstep(0.025, 0.085, r) * (1.0 - smoothstep(0.11, 0.21, r));
     col += mix(cRich, cBright, 0.52) * innerSpiral * innerWispMask * 0.46;
 
-    // 6. Subtle foreground paint-mist specks & velvety painterly tooth
+    // 7. Embedded spiral-arm star clusters + subtle foreground paint-mist specks & velvety painterly tooth
+    float armSparkle = step(0.978, hash21(floor(disc * 95.0) + vec2(12.4, 5.8)));
+    col += mix(vec3(0.95, 0.96, 1.0), cBright, 0.45) * armSparkle * vortexBody * (0.32 + 0.28 * flocculent);
+
     float dustSpeck = step(0.986, hash21(floor(p * 145.0) + vec2(3.7, 9.2)));
     col += mix(cBright, cCloud, 0.5) * dustSpeck * (0.18 + 0.16 * vortexOuter) * (1.0 - horizonHole);
     col *= (1.0 + grain * 0.10);
 
-    // Velvety TV-friendly headroom so Layer 3 subjects hover cleanly over the swirling void
+    // Velvety TV-friendly headroom so Layer 3 subjects hover cleanly over the tilted spectral galaxy
     return col * 0.88;
   }
 
@@ -1913,10 +1957,7 @@ const BACKDROP_FRAGMENT_SHADER = `
     if (id < 21.5) return renderUkiyoeWaves(pHorizon, t) * horizonBreath;
     if (id < 22.5) return renderPeeledPaint(pHorizon, t) * horizonBreath;
     if (id < 23.5) return renderMainframeBokeh(pHorizon, breathPool, t) * (0.86 + 0.22 * breathPool);
-    if (id < 24.5) return renderSplatterVortex(pHorizon, breathPool, t, 0.0) * (0.88 + 0.18 * breathPool);
-    if (id < 25.5) return renderSplatterVortex(pHorizon, breathPool, t, 1.0) * (0.88 + 0.18 * breathPool);
-    if (id < 26.5) return renderSplatterVortex(pHorizon, breathPool, t, 2.0) * (0.88 + 0.18 * breathPool);
-    return renderSplatterVortex(pHorizon, breathPool, t, 3.0) * (0.88 + 0.18 * breathPool);
+    return renderSpectralVortex(pHorizon, breathPool, t) * (0.88 + 0.18 * breathPool);
   }
 
   void main() {
@@ -3065,7 +3106,7 @@ const POND_RIPPLE_FRAGMENT_SHADER = `
 // DREAMSCAPE ENGINE CLASS
 // ============================================================
 export class DreamscapeEngine {
-  constructor(container, { onTitleChange, lockedDpr = null, tempo = 1.0, obsMode = false, alwaysRender = true, use2dBridge = null } = {}) {
+  constructor(container, { onTitleChange, lockedDpr = null, tempo = 1.0, obsMode = false, alwaysRender = true, use2dBridge = null, initialBackdrop = null } = {}) {
     this.container = container;
     this.onTitleChange = typeof onTitleChange === 'function' ? onTitleChange : null;
     this.lockedDpr = Number.isFinite(lockedDpr) && lockedDpr > 0
@@ -3178,15 +3219,29 @@ export class DreamscapeEngine {
     this._subjAnchorB = new THREE.Vector2(3.6, -1.8);
     this._subjAnchorFallback = new THREE.Vector2(0.0, 0.0);
 
-    const initCanvasA = this._makeCanvasState(this.canvasDeck.next());
+    let firstShaderId = null;
+    if (initialBackdrop !== null && initialBackdrop !== undefined && String(initialBackdrop).trim() !== '') {
+      const raw = String(initialBackdrop).trim().toLowerCase();
+      const byNum = Number(raw);
+      const matched = Number.isInteger(byNum) && byNum >= 0 && byNum < SHADER_WORLDS.length
+        ? SHADER_WORLDS[byNum]
+        : SHADER_WORLDS.find(
+          (w) => w.key.toLowerCase() === raw || w.noun.toLowerCase() === raw || w.key.toLowerCase().includes(raw)
+        );
+      if (matched) firstShaderId = matched.id;
+    }
+
+    const initCanvasA = this._makeCanvasState(
+      firstShaderId !== null ? firstShaderId : this.canvasDeck.next()
+    );
     const initCanvasB = this._makeCanvasState(
-      this.canvasDeck.next((id) => id === initCanvasA.shader || (id >= 24 && initCanvasA.shader >= 24))
+      this.canvasDeck.next((id) => id === initCanvasA.shader)
     );
     const canvasDur = rollClockDuration(LAYER_CLOCK_SPEC.canvas);
     this.canvasClock = {
       current: initCanvasA,
       next: initCanvasB,
-      elapsed: canvasDur * (0.08 + Math.random() * 0.28),
+      elapsed: firstShaderId !== null ? 0.0 : canvasDur * (0.08 + Math.random() * 0.28),
       duration: canvasDur,
       fadeSec: LAYER_CLOCK_SPEC.canvas.fadeSec,
       blend: 0.0,
@@ -9447,7 +9502,7 @@ export class DreamscapeEngine {
       layerDt,
       LAYER_CLOCK_SPEC.canvas,
       (cur) => this._makeCanvasState(
-        this.canvasDeck.next((id) => id === cur.shader || (id >= 24 && cur.shader >= 24))
+        this.canvasDeck.next((id) => id === cur.shader)
       )
     )) {
       titleDirty = true;
