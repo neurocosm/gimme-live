@@ -1,15 +1,15 @@
 {
   "id": "./",
-  "name": "Gimme TV — Ambient Art & HUD",
-  "short_name": "Gimme TV",
-  "description": "Ambient Art & Ambient HUD Screensaver PWA tailored for Google TV and landscape displays",
+  "name": "Dreamscape Live — Generative Ambient Broadcast",
+  "short_name": "Dreamscape Live",
+  "description": "Standalone 3-layer procedural WebGL Dreamscape designed for 24/7 live broadcasting and pure ambient display",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
   "theme_color": "#040613",
   "background_color": "#040613",
-  "categories": ["entertainment", "photo", "lifestyle"],
+  "categories": ["entertainment", "art", "lifestyle"],
   "icons": [
     {
       "src": "./icons/icon-192.png",

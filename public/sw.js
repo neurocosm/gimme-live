@@ -1,13 +1,12 @@
 /**
- * Gimme TV - Service Worker
- * Conforming strictly to Section 1 & Section 5 of Project Architecture Guide
- * Zero Browser Data Hoarding: Only minimal static PWA shell icons/manifest cached.
- * Navigation requests pass through natively without Request mutation so auth proxies,
- * redirects, and PWA standalone launches on Smart TVs, tablets, and phones never loop.
+ * Dreamscape Live — Service Worker
+ * Minimal shell caching for PWA icons & hashed production bundles.
+ * Navigation requests pass through natively so displays and broadcast sources
+ * never get stuck behind a stale HTML cache.
  */
 
-const BUILD_VERSION = 'v1.12152026.2026';
-const SHELL_CACHE = `gimme-tv-shell-${BUILD_VERSION}`;
+const BUILD_VERSION = 'v1.12152026.2121';
+const SHELL_CACHE = `dreamscape-live-shell-${BUILD_VERSION}`;
 
 const SHELL_ASSETS = [
   './manifest.json',
@@ -19,7 +18,6 @@ const SHELL_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  // Activate silently right away so no worker ever sits stuck in reg.waiting across tabs/PWAs
   self.skipWaiting();
   event.waitUntil(
     caches.open(SHELL_CACHE).then((cache) =>
@@ -62,26 +60,20 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-
-  // 1. Let browser handle all external artwork/API requests natively
   if (url.origin !== self.location.origin) {
     return;
   }
 
-  // 2. Navigation requests: let browser perform native top-level document fetches directly
-  //    so Smart TVs, tablets, and PWAs never get stuck behind a stale Service Worker HTML cache
   if (event.request.mode === 'navigate') {
     return;
   }
 
-  // Compute path relative to SW registration scope (works at "/" or "/gimme-tv/")
   const scopePath = new URL(self.registration.scope).pathname.replace(/\/$/, '');
   const relPath =
     scopePath && url.pathname.startsWith(scopePath)
       ? url.pathname.slice(scopePath.length) || '/'
       : url.pathname;
 
-  // 3. Never intercept or cache version beacon, SW script, API proxy, dev source files, or manifest
   if (
     relPath === '/version.json' ||
     relPath === '/sw.js' ||
@@ -89,13 +81,11 @@ self.addEventListener('fetch', (event) => {
     relPath === '/style.css' ||
     relPath.startsWith('/src/') ||
     relPath.startsWith('/vendor/') ||
-    relPath.startsWith('/api/') ||
     relPath.startsWith('/@')
   ) {
     return;
   }
 
-  // 4. Static hashed production bundles (/assets/*) and launcher icons (/icons/*, /apple-touch-icon.png)
   if (
     relPath.startsWith('/assets/') ||
     relPath.startsWith('/icons/') ||

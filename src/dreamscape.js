@@ -1,15 +1,8 @@
 /**
- * Gimme TV — Three.js Multi-Layer Generative Dreamscape Engine
- * Combines 11 full-screen morphing GLSL shader worlds (Julia Fractals, Sacred Kaleidoscopes,
- * Luminous Stained Glass, Cosmic Nebulae/Supernovas, Underwater Caustics, Silk Aurora Curtains,
- * Liquid Oil/Iridescent Mercury, Prism Crystal Geode, Luminous Mycelial Web, Fractal Fern Canopy,
- * and Drifting Cloudscape) with 9 translucent 3D foreground modes (Sacred Geometry Tunnels,
- * Ringed Exoplanet fly-by, Underwater Bioluminescence Reef, Supernova Accretion Vortex,
- * Celestial Crystal Orrery, Open Vista, Psychedelic Bioluminescent Mushroom Grove,
- * Swaying Weeping Willow & Fern Veil, and Crystalline Icicle Sanctuary) plus 6 modular
- * Atmospheric FX Layers (Time-Warp Starfield, Underwater Bubbles & Ribbons, Forest Spores/Fireflies
- * & Drifting Leaves/Petals, Drifting Snowfall, Luminous Rain, and Rising Fire Wisps & Embers),
- * 12 contrasting Cosine Color Palettes, anti-repeat director, and silent dynamic resolution scaling.
+ * Dreamscape Live — Three.js Multi-Layer Generative Dreamscape Engine
+ * Combines 28 full-screen morphing GLSL procedural canvases, 13 modular atmospheric
+ * middle layers, and 23 translucent 3D subjects driven by a polyrhythmic 4-clock
+ * shuffle engine, 12 contrasting Cosine Color Palettes, and silent dynamic resolution scaling.
  */
 
 import * as THREE from 'three';
@@ -258,25 +251,29 @@ const LAYER_CLOCK_SPEC = {
   palette: { baseSec: 157.0, jitterSec: 9.0, fadeSec: 32.0 },
 };
 
-// Wide-stage off-center gallery zones for Layer 3 3D subjects (intentionally avoids dead center
-// and respects the right-side Ambient HUD clock/weather column in landscape).
+// Full-frame symmetric 16:9 gallery zones for Layer 3 3D subjects (balanced across both
+// left and right halves while avoiding static dead-center parking so subjects glide cinematically).
 const SUBJECT_GALLERY_ZONES = [
-  { id: 'upperLeft',     xMin: -6.4, xMax: -3.2, yMin:  1.7, yMax:  3.2 },
-  { id: 'lowerLeft',     xMin: -6.2, xMax: -3.0, yMin: -3.1, yMax: -1.6 },
-  { id: 'midFarLeft',    xMin: -7.2, xMax: -4.4, yMin: -1.0, yMax:  1.2 },
-  { id: 'upperMidRight', xMin:  0.8, xMax:  3.0, yMin:  1.8, yMax:  3.2 },
-  { id: 'lowerMidRight', xMin:  0.8, xMax:  3.2, yMin: -3.1, yMax: -1.6 },
-  { id: 'lowerCenter',   xMin: -2.6, xMax:  0.5, yMin: -3.2, yMax: -1.9 },
+  { id: 'upperLeft',   xMin: -6.2, xMax: -2.4, yMin:  1.7, yMax:  3.2 },
+  { id: 'lowerLeft',   xMin: -6.0, xMax: -2.2, yMin: -3.1, yMax: -1.6 },
+  { id: 'midFarLeft',  xMin: -6.8, xMax: -3.6, yMin: -1.1, yMax:  1.1 },
+  { id: 'upperRight',  xMin:  2.4, xMax:  6.2, yMin:  1.7, yMax:  3.2 },
+  { id: 'lowerRight',  xMin:  2.2, xMax:  6.0, yMin: -3.1, yMax: -1.6 },
+  { id: 'midFarRight', xMin:  3.6, xMax:  6.8, yMin: -1.1, yMax:  1.1 },
+  { id: 'upperCenter', xMin: -1.8, xMax:  1.8, yMin:  2.0, yMax:  3.3 },
+  { id: 'lowerCenter', xMin: -1.8, xMax:  1.8, yMin: -3.3, yMax: -2.0 },
 ];
 
-// Wide off-center breathing focal territories for Layer 1 backdrops (span full widescreen including soft glow behind HUD)
+// Full-frame symmetric breathing focal territories for Layer 1 backdrops across left, center, and right regions
 const BG_FOCAL_ZONES = [
-  { xMin: -1.35, xMax: -0.45, yMin:  0.22, yMax:  0.74 }, // Upper-left
-  { xMin: -1.35, xMax: -0.45, yMin: -0.74, yMax: -0.22 }, // Lower-left
-  { xMin: -0.25, xMax:  0.75, yMin:  0.26, yMax:  0.78 }, // Upper-mid-right
-  { xMin: -0.25, xMax:  0.75, yMin: -0.78, yMax: -0.26 }, // Lower-mid-right
-  { xMin:  0.55, xMax:  1.35, yMin: -0.58, yMax:  0.58 }, // Far-right soft HUD glow
-  { xMin: -1.45, xMax: -0.85, yMin: -0.35, yMax:  0.35 }, // Far-left edge
+  { xMin: -1.38, xMax: -0.45, yMin:  0.22, yMax:  0.76 }, // Upper-left
+  { xMin: -1.38, xMax: -0.45, yMin: -0.76, yMax: -0.22 }, // Lower-left
+  { xMin:  0.45, xMax:  1.38, yMin:  0.22, yMax:  0.76 }, // Upper-right
+  { xMin:  0.45, xMax:  1.38, yMin: -0.76, yMax: -0.22 }, // Lower-right
+  { xMin: -1.45, xMax: -0.82, yMin: -0.36, yMax:  0.36 }, // Far-left
+  { xMin:  0.82, xMax:  1.45, yMin: -0.36, yMax:  0.36 }, // Far-right
+  { xMin: -0.42, xMax:  0.42, yMin:  0.30, yMax:  0.80 }, // Upper-center
+  { xMin: -0.42, xMax:  0.42, yMin: -0.80, yMax: -0.30 }, // Lower-center
 ];
 
 // Fisher-Yates No-Repeat Shuffled Deck (plays every card once before reshuffling, never repeating across seam)
@@ -1771,8 +1768,8 @@ const BACKDROP_FRAGMENT_SHADER = `
       cDust   = vec3(0.56, 0.44, 0.78);
     }
 
-    // Gently offset center slightly left of screen center to balance the right-side TV HUD cleanly
-    vec2 center = vec2(-0.14 + sin(rt * 0.045) * 0.06, 0.02 + cos(rt * 0.037) * 0.04);
+    // Centered widescreen vortex hub with gentle organic orbital drift
+    vec2 center = vec2(0.0 + sin(rt * 0.045) * 0.06, 0.02 + cos(rt * 0.037) * 0.04);
     vec2 q = p - center;
     float r = length(q);
     float ang = atan(q.y, q.x);
@@ -2001,13 +1998,9 @@ const BACKDROP_FRAGMENT_SHADER = `
       color = mix(baseMix, screenBlend, overlapAmt * 0.42);
     }
 
-    // Gentle wide-canvas vignette so off-center TV/tablet regions stay bright & open
+    // Gentle wide-canvas vignette so full-frame widescreen regions stay bright & open
     float vig = smoothstep(2.45, 0.45, dist);
     color *= (0.72 + 0.32 * vig);
-
-    // Gentle HUD legibility guardrail under top-right clock/weather column
-    float hudMask = smoothstep(0.70, 0.96, vUv.x) * smoothstep(0.22, 0.82, vUv.y);
-    color *= mix(1.0, 0.62, hudMask);
 
     gl_FragColor = vec4(max(color, 0.0), 1.0);
   }
@@ -3085,9 +3078,15 @@ const POND_RIPPLE_FRAGMENT_SHADER = `
 // DREAMSCAPE ENGINE CLASS
 // ============================================================
 export class DreamscapeEngine {
-  constructor(container, { onTitleChange } = {}) {
+  constructor(container, { onTitleChange, lockedDpr = null, tempo = 1.0 } = {}) {
     this.container = container;
     this.onTitleChange = typeof onTitleChange === 'function' ? onTitleChange : null;
+    this.lockedDpr = Number.isFinite(lockedDpr) && lockedDpr > 0
+      ? Math.min(Math.max(lockedDpr, 0.5), 2.0)
+      : null;
+    this.tempo = Number.isFinite(tempo) && tempo > 0
+      ? Math.min(Math.max(tempo, 0.2), 2.5)
+      : 1.0;
 
     this.isSoftwareGl = detectSoftwareWebGL();
     this.isRunning = false;
@@ -3117,11 +3116,16 @@ export class DreamscapeEngine {
     this._curAccent = new THREE.Color();
     this._curFog = new THREE.Color();
 
-    // Silent automatic dynamic resolution & shader quality scaling state
+    // Silent automatic dynamic resolution & shader quality scaling state (or strict locked DPR for OBS)
     this.maxNativeDpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    this.availableTiers = RENDER_TIERS.filter((r) => r <= this.maxNativeDpr + 0.02);
-    if (this.availableTiers.length === 0) this.availableTiers = [0.66, 1.0];
-    this.tierIdx = this._pickInitialTierIndex();
+    if (this.lockedDpr !== null) {
+      this.availableTiers = [this.lockedDpr];
+      this.tierIdx = 0;
+    } else {
+      this.availableTiers = RENDER_TIERS.filter((r) => r <= this.maxNativeDpr + 0.02);
+      if (this.availableTiers.length === 0) this.availableTiers = [0.66, 1.0];
+      this.tierIdx = this._pickInitialTierIndex();
+    }
     this.currentScale = this.availableTiers[this.tierIdx];
     this.shaderQuality = this._scaleToQuality(this.currentScale);
     this.targetShaderQuality = this.shaderQuality;
@@ -3145,12 +3149,12 @@ export class DreamscapeEngine {
     this.nudgeParity = 0;
     this.nudgeBoost = 0.0;
 
-    // 3 Asynchronous off-center breathing focal pools for Layer 1 backdrops (calm prime-offset periods: 59s, 79s, 107s)
+    // 3 Asynchronous breathing focal pools for Layer 1 backdrops (calm prime-offset periods: 59s, 79s, 107s)
     // Staggered phases guarantee one bloom is always swelling while another ebbs softly (never dark)
     const focalConfigs = [
       { period: 59.0, phase: 0.15, falloff: 0.52, zoneIdx: 0 },
       { period: 79.0, phase: 0.48, falloff: 0.46, zoneIdx: 3 },
-      { period: 107.0, phase: 0.81, falloff: 0.58, zoneIdx: 4 },
+      { period: 107.0, phase: 0.81, falloff: 0.58, zoneIdx: 6 },
     ];
     this.bgFocals = focalConfigs.map((cfg) => {
       const z = BG_FOCAL_ZONES[cfg.zoneIdx];
@@ -3172,8 +3176,8 @@ export class DreamscapeEngine {
       };
     });
     this._subjAnchorA = new THREE.Vector2(-3.6, 1.8);
-    this._subjAnchorB = new THREE.Vector2(1.8, -2.0);
-    this._subjAnchorFallback = new THREE.Vector2(-3.2, 0.0);
+    this._subjAnchorB = new THREE.Vector2(3.6, -1.8);
+    this._subjAnchorFallback = new THREE.Vector2(0.0, 0.0);
 
     const initCanvasA = this._makeCanvasState(this.canvasDeck.next());
     const initCanvasB = this._makeCanvasState(
@@ -3342,7 +3346,7 @@ export class DreamscapeEngine {
   }
 
   _monitorPerformance(rawDt) {
-    if (this.isSoftwareGl || document.hidden) return;
+    if (this.isSoftwareGl || this.lockedDpr !== null || document.hidden) return;
     if (rawDt <= 0) return;
 
     // Clamp severe single-frame stalls so slow GPU frames still register and step down tier
@@ -9287,7 +9291,7 @@ export class DreamscapeEngine {
     // Silent automatic dynamic resolution & shader quality monitor
     this._monitorPerformance(rawDt);
 
-    const safeDt = Math.min(rawDt, 0.12);
+    const safeDt = Math.min(rawDt, 0.12) * this.tempo;
     this.elapsed += safeDt;
     this.warpClock += safeDt;
     this.shaderQuality = THREE.MathUtils.damp(this.shaderQuality, this.targetShaderQuality, 1.2, safeDt);
@@ -9461,7 +9465,7 @@ export class DreamscapeEngine {
     this.camera.position.x = Math.sin(t * 0.052) * 0.95;
     this.camera.position.y = Math.cos(t * 0.041) * 0.65;
     this.camera.position.z = 11.8 + Math.sin(t * 0.029) * 0.9;
-    this.camera.lookAt(-1.1, 0, -4.0);
+    this.camera.lookAt(0.0, 0.0, -4.0);
 
     // 4A. ATMOS: Slow Time-Warp Starfield
     this.starGroup.visible = wStars > 0.015;
@@ -10414,8 +10418,8 @@ export class DreamscapeEngine {
       const bgMoonX = (this._backdropMoonNdcX || 0) * 11.2 * stageScaleX - 0.8;
       const bgMoonY = (this._backdropMoonNdcY || 0.45) * 6.2;
 
-      // Place Polaris hub calmly left-of-center so the right-side clock/weather HUD stays wide open
-      const poleX = -2.2 * stageScaleX;
+      // Center Polaris hub across full 16:9 widescreen sky
+      const poleX = 0.0;
       const poleY = 0.45;
       const poleZ = -10.8;
       const wheelAngle = t * 0.026; // Serene counter-clockwise Northern Hemisphere circumpolar rotation
@@ -10438,7 +10442,6 @@ export class DreamscapeEngine {
         // Gentle celestial horizon fade as outer-arc constellations rise & dip near screen margins
         const horizonY = THREE.MathUtils.smoothstep(12.2 - Math.abs(wy), 0.0, 3.6);
         const horizonX = THREE.MathUtils.smoothstep(18.5 * stageScaleX - Math.abs(wx), 0.0, 4.2);
-        const hudSoften = wx > 6.2 * stageScaleX ? 0.80 : 1.0;
 
         // Soft translucent shimmer when a moon glides directly across a constellation (orbit stays completely unbroken)
         let targetMoonDim = 1.0;
@@ -10461,7 +10464,7 @@ export class DreamscapeEngine {
         item.curMoonDim = THREE.MathUtils.damp(item.curMoonDim, targetMoonDim, 2.2, safeDt);
 
         // Gossamer translucent presence so Layer 1 & Layer 2 shimmer softly right through the star map
-        const vis = wConst * horizonY * horizonX * hudSoften * item.curMoonDim;
+        const vis = wConst * horizonY * horizonX * item.curMoonDim;
         item.lineMat.uniforms.uTime.value = t;
         item.lineMat.uniforms.uOpacity.value = vis * 0.40;
         item.lineMat.uniforms.uColorA.value.copy(this._eclipseGold).lerp(this._curKey, 0.35);
@@ -10541,8 +10544,8 @@ export class DreamscapeEngine {
       //   0.76..0.96: Soft release back into aimless floating (~11s)
       const cyclePos = (this.melodyLocalTime / 54.0) % 1.0;
 
-      // Heart center stays gracefully off the HUD column and clear of any upper sky moon
-      const heartCenterX = anch.x * 0.34 - 0.85 * stageScaleX + Math.sin(t * 0.055) * 0.65;
+      // Heart center glides symmetrically across the widescreen canvas and stays clear of any upper sky moon
+      const heartCenterX = anch.x * 0.38 + Math.sin(t * 0.055) * 0.65;
       const moonDropY = hasBgMoon ? -0.95 : 0.0;
       const heartCenterY = THREE.MathUtils.clamp(anch.y * 0.30 + moonDropY + Math.cos(t * 0.048) * 0.32, -1.65, 0.65);
       const heartBreath = 1.0 + Math.sin(t * 0.38) * 0.038;
@@ -10936,17 +10939,16 @@ export class DreamscapeEngine {
         const climbPitch = THREE.MathUtils.clamp((vy / speedMag) * 0.18, -0.22, 0.22);
         r.holder.rotation.set(climbPitch, r.curBank, headingZ);
 
-        // Soft courtesy fade near far right HUD column and outer sky margins
+        // Soft margin fade near outer sky edges
         const edgeFadeX = THREE.MathUtils.smoothstep(13.5 * stageScaleX - Math.abs(px), 0.0, 2.8);
         const edgeFadeY = THREE.MathUtils.smoothstep(7.4 - Math.abs(py), 0.0, 2.0);
-        const hudSoften = px > 4.2 * stageScaleX ? 0.72 : 1.0;
 
         const u = r.mat.uniforms;
         u.uTime.value = t;
         u.uBeat.value = beatVal;
         u.uBeatVel.value = beatVel;
         u.uBank.value = r.curBank;
-        u.uOpacity.value = wRaptors * sp.baseOpacity * edgeFadeX * edgeFadeY * hudSoften;
+        u.uOpacity.value = wRaptors * sp.baseOpacity * edgeFadeX * edgeFadeY;
         // Harmonize twilight ink core & sunlit translucent wingtips softly with the active palette
         u.uColorCore.value.copy(r.baseCore).lerp(this._curAccent, 0.14);
         u.uColorMid.value.copy(r.baseMid).lerp(this._curKey, 0.18);
@@ -10985,10 +10987,9 @@ export class DreamscapeEngine {
           THREE.MathUtils.clamp(-swayVelX * 0.55 + Math.cos(t * 0.28 + ln.phase) * 0.04, -0.18, 0.18)
         );
 
-        // Smooth fade-in from below & fade-out high in the twilight sky + subtle HUD column courtesy
+        // Smooth fade-in from below & fade-out high in the twilight sky
         const edgeFadeY = THREE.MathUtils.smoothstep(wrapLimit - Math.abs(ln.y), 0.0, 2.6);
-        const hudSoften = px > 4.4 * stageScaleX ? 0.68 : 1.0;
-        const vis = wSkyLanterns * ln.baseAlpha * edgeFadeY * hudSoften;
+        const vis = wSkyLanterns * ln.baseAlpha * edgeFadeY;
 
         // Live inner candle flame dance & synced halo pulse
         const flicker = 0.88 + 0.08 * Math.sin(t * 3.1 + ln.phase * 7.3)
