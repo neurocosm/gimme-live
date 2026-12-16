@@ -10,7 +10,7 @@ import { DreamscapeEngine } from './dreamscape.js';
  * Current Application Build Version
  * Format: v1.MMDDYYYY.HHmm (Eastern Time — America/New_York)
  */
-export const APP_BUILD_VERSION = 'v1.12152026.2227';
+export const APP_BUILD_VERSION = 'v1.12152026.2234';
 
 // Parse clean OBS / display URL query parameters
 function parseBroadcastConfig() {
@@ -40,6 +40,9 @@ function parseBroadcastConfig() {
 
   const autoReload = isTruthy(params.get('autoreload'));
   const obsMode = isTruthy(params.get('obs'));
+  const bridgeParam = params.get('bridge');
+  const use2dBridge = bridgeParam === null ? null : isTruthy(bridgeParam);
+  const debugMode = isTruthy(params.get('debug'));
 
   return {
     clean,
@@ -49,6 +52,8 @@ function parseBroadcastConfig() {
     tempo,
     autoReload,
     obsMode,
+    use2dBridge,
+    debugMode,
   };
 }
 
@@ -100,6 +105,7 @@ if (watermarkEl && config.watermark) {
 
 // Instantiate and start visual engine immediately on boot
 let engine = null;
+let bootError = '';
 if (stageEl) {
   try {
     engine = new DreamscapeEngine(stageEl, {
@@ -108,11 +114,42 @@ if (stageEl) {
       tempo: config.tempo,
       obsMode: config.obsMode,
       alwaysRender: true,
+      use2dBridge: config.use2dBridge,
     });
     engine.start();
   } catch (err) {
+    bootError = String(err?.message || err);
     console.error('[Gimme-TV] WebGL initialization failed:', err);
   }
+}
+
+// Strictly opt-in diagnostics overlay (never created or rendered unless ?debug=1 is explicitly in the URL)
+if (config.debugMode) {
+  const debugEl = document.createElement('pre');
+  debugEl.id = 'gimme-debug-overlay';
+  debugEl.style.cssText =
+    'position:fixed;top:16px;left:16px;z-index:20;pointer-events:none;' +
+    'padding:10px 14px;background:rgba(4,6,19,0.82);color:#e2e8f0;' +
+    'font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;' +
+    'border:1px solid rgba(255,255,255,0.22);border-radius:6px;white-space:pre;';
+  document.body.appendChild(debugEl);
+
+  const refreshDebug = () => {
+    if (!engine) {
+      debugEl.textContent = `Gimme-TV ${APP_BUILD_VERSION}\nbootError: ${bootError || 'no engine'}`;
+      return;
+    }
+    const s = engine.getDebugStats(true);
+    debugEl.textContent =
+      `Gimme-TV ${APP_BUILD_VERSION}\n` +
+      `gpu: ${s.gpu}\n` +
+      `gl: ${s.gl} | obs: ${s.obs} | bridge2d: ${s.bridge2d} | swGl: ${s.swGl}\n` +
+      `frames: ${s.frames} | ctxLost: ${s.ctxLost} (${s.lostCount})\n` +
+      `viewport: ${s.viewport} | buf: ${s.bufSize}\n` +
+      `centerRgb: ${s.centerRgb ? s.centerRgb.join(',') : 'n/a'} | err: ${s.err}`;
+  };
+  refreshDebug();
+  window.setInterval(refreshDebug, 1000);
 }
 
 // Auto-hide mouse cursor after 3 seconds of inactivity (clean OBS capture)

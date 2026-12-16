@@ -325,20 +325,7 @@ function rollClockDuration(spec) {
 // Silent automatic dynamic resolution tiers (smoothly scales GPU load on Smart TVs / tablets)
 const RENDER_TIERS = [0.44, 0.54, 0.66, 0.80, 1.0, 1.25, 1.5];
 
-function detectSoftwareWebGL() {
-  try {
-    const testCanvas = document.createElement('canvas');
-    const gl = testCanvas.getContext('webgl2') || testCanvas.getContext('webgl');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) || '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch (_err) {
-    return false;
-  }
-}
+const SOFTWARE_GL_PATTERN = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i;
 
 function createSoftGlowTexture() {
   const size = 128;
@@ -3078,7 +3065,7 @@ const POND_RIPPLE_FRAGMENT_SHADER = `
 // DREAMSCAPE ENGINE CLASS
 // ============================================================
 export class DreamscapeEngine {
-  constructor(container, { onTitleChange, lockedDpr = null, tempo = 1.0, obsMode = false, alwaysRender = true } = {}) {
+  constructor(container, { onTitleChange, lockedDpr = null, tempo = 1.0, obsMode = false, alwaysRender = true, use2dBridge = null } = {}) {
     this.container = container;
     this.onTitleChange = typeof onTitleChange === 'function' ? onTitleChange : null;
     this.lockedDpr = Number.isFinite(lockedDpr) && lockedDpr > 0
@@ -3093,7 +3080,14 @@ export class DreamscapeEngine {
       (typeof window !== 'undefined' && (window.obsstudio || /\bOBS\b/i.test(navigator.userAgent || '')))
     );
     this.alwaysRender = Boolean(alwaysRender || this.isObs);
-    this.isSoftwareGl = detectSoftwareWebGL();
+    this.use2dBridge = use2dBridge === null ? this.isObs : Boolean(use2dBridge);
+    this.isSoftwareGl = false;
+    this._gpuRenderer = 'unknown';
+    this._obs2dCanvas = null;
+    this._obs2dCtx = null;
+    this._frameCount = 0;
+    this._contextLostCount = 0;
+    this._lastError = '';
     this.isRunning = false;
     this.isDisposed = false;
     this.frameId = 0;
@@ -3350,8 +3344,9 @@ export class DreamscapeEngine {
     this.currentScale = this.availableTiers[this.tierIdx];
     this.targetShaderQuality = this._scaleToQuality(this.currentScale);
     if (this.renderer && !this.isDisposed) {
+      const { w, h } = this._getViewportSize();
       this.renderer.setPixelRatio(this.currentScale);
-      this.renderer.setSize(window.innerWidth, Math.max(window.innerHeight, 1), false);
+      this.renderer.setSize(w, h, false);
     }
   }
 
@@ -3521,7 +3516,7 @@ export class DreamscapeEngine {
   }
 
   _initRenderer() {
-    const useAntialias = !this.isObs && !this.isSoftwareGl && this.currentScale >= 0.8;
+    const useAntialias = !this.isObs && !this.use2dBridge && this.currentScale >= 0.8;
     const primaryOpts = {
       antialias: useAntialias,
       alpha: false,
@@ -3538,6 +3533,28 @@ export class DreamscapeEngine {
         powerPreference: 'default',
       });
     }
+
+    // Inspect active GPU renderer directly from Three.js context (avoids sacrificial loseContext probes)
+    try {
+      const gl = this.renderer.getContext();
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        this._gpuRenderer = String(gl.getParameter(param) || 'unknown');
+        this.isSoftwareGl = SOFTWARE_GL_PATTERN.test(this._gpuRenderer);
+      }
+    } catch (_err) {
+      this._gpuRenderer = 'unknown';
+      this.isSoftwareGl = false;
+    }
+
+    if (this.isSoftwareGl && this.lockedDpr === null) {
+      this.tierIdx = this._pickInitialTierIndex();
+      this.currentScale = this.availableTiers[this.tierIdx];
+      this.shaderQuality = this._scaleToQuality(this.currentScale);
+      this.targetShaderQuality = this.shaderQuality;
+    }
+
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
@@ -3549,6 +3566,7 @@ export class DreamscapeEngine {
     this.renderer.domElement.style.height = '100%';
     this._onContextLost = (e) => {
       e.preventDefault();
+      this._contextLostCount += 1;
       this._wasRunningBeforeContextLoss = this.isRunning;
       this.pause();
     };
@@ -3561,25 +3579,63 @@ export class DreamscapeEngine {
     };
     this.renderer.domElement.addEventListener('webglcontextlost', this._onContextLost, false);
     this.renderer.domElement.addEventListener('webglcontextrestored', this._onContextRestored, false);
-    this.container.appendChild(this.renderer.domElement);
+
+    // In OBS Browser Source (CEF OSR), presenting via a 2D canvas bridge avoids GPU WebGL layer drop-outs
+    if (this.use2dBridge) {
+      const bridgeCanvas = document.createElement('canvas');
+      bridgeCanvas.style.display = 'block';
+      bridgeCanvas.style.width = '100%';
+      bridgeCanvas.style.height = '100%';
+      const bridgeCtx = bridgeCanvas.getContext('2d', { alpha: false });
+      if (bridgeCtx) {
+        this._obs2dCanvas = bridgeCanvas;
+        this._obs2dCtx = bridgeCtx;
+        this._obs2dCanvas.width = Math.max(this.renderer.domElement.width, 1);
+        this._obs2dCanvas.height = Math.max(this.renderer.domElement.height, 1);
+        this.container.appendChild(this._obs2dCanvas);
+      } else {
+        this.container.appendChild(this.renderer.domElement);
+      }
+    } else {
+      this.container.appendChild(this.renderer.domElement);
+    }
+  }
+
+  _presentObsFrame() {
+    if (!this._obs2dCanvas || !this._obs2dCtx || !this.renderer) return;
+    const src = this.renderer.domElement;
+    const sw = src.width;
+    const sh = src.height;
+    if (sw <= 0 || sh <= 0) return;
+    if (this._obs2dCanvas.width !== sw || this._obs2dCanvas.height !== sh) {
+      this._obs2dCanvas.width = sw;
+      this._obs2dCanvas.height = sh;
+    }
+    this._obs2dCtx.drawImage(src, 0, 0, sw, sh);
   }
 
   _initScene() {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x070914, 0.018);
 
+    const { w, h } = this._getViewportSize();
     this.camera = new THREE.PerspectiveCamera(
       52,
-      window.innerWidth / Math.max(window.innerHeight, 1),
+      w / Math.max(h, 1),
       0.1,
       150
     );
     this.camera.position.set(0, 0, 12);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    this.scene.environment = this.envRT.texture;
-    pmrem.dispose();
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      this.scene.environment = this.envRT.texture;
+      pmrem.dispose();
+    } catch (err) {
+      this._lastError = `pmrem: ${err?.message || err}`;
+      this.envRT = null;
+    }
 
     this.hemiLight = new THREE.HemisphereLight(0x88ccff, 0x1e1b4b, 0.85);
     this.scene.add(this.hemiLight);
@@ -9246,6 +9302,45 @@ export class DreamscapeEngine {
     this.nudgeBoost = 1.0;
   }
 
+  getDebugStats(samplePixel = false) {
+    const gl = this.renderer?.getContext?.();
+    const src = this.renderer?.domElement;
+    let centerRgb = null;
+    if (samplePixel && src && src.width > 0 && src.height > 0) {
+      try {
+        if (this._obs2dCtx && this._obs2dCanvas.width > 0 && this._obs2dCanvas.height > 0) {
+          const px = this._obs2dCtx.getImageData(
+            Math.floor(this._obs2dCanvas.width / 2),
+            Math.floor(this._obs2dCanvas.height / 2),
+            1,
+            1
+          ).data;
+          centerRgb = [px[0], px[1], px[2]];
+        } else if (gl && !gl.isContextLost()) {
+          const px = new Uint8Array(4);
+          gl.readPixels(Math.floor(src.width / 2), Math.floor(src.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          centerRgb = [px[0], px[1], px[2]];
+        }
+      } catch (_err) {
+        centerRgb = null;
+      }
+    }
+    return {
+      gpu: this._gpuRenderer,
+      gl: this.renderer?.capabilities?.isWebGL2 ? 'WebGL2' : 'WebGL1',
+      obs: this.isObs,
+      bridge2d: Boolean(this._obs2dCtx),
+      swGl: this.isSoftwareGl,
+      ctxLost: Boolean(gl && typeof gl.isContextLost === 'function' && gl.isContextLost()),
+      lostCount: this._contextLostCount,
+      frames: this._frameCount,
+      viewport: `${window.innerWidth}x${window.innerHeight}`,
+      bufSize: src ? `${src.width}x${src.height}` : '0x0',
+      centerRgb,
+      err: this._lastError || 'none',
+    };
+  }
+
   start() {
     if (this.isRunning || this.isDisposed) return;
     this.isRunning = true;
@@ -9258,7 +9353,10 @@ export class DreamscapeEngine {
     try {
       this._update(0.016);
       this.renderer.render(this.scene, this.camera);
+      this._frameCount += 1;
+      this._presentObsFrame();
     } catch (err) {
+      this._lastError = String(err?.message || err);
       if (!this._loggedTickErr) {
         this._loggedTickErr = true;
         console.error('[Gimme-TV] Initial frame error:', err);
@@ -11117,7 +11215,10 @@ export class DreamscapeEngine {
     try {
       this._update(dt);
       this.renderer.render(this.scene, this.camera);
+      this._frameCount += 1;
+      this._presentObsFrame();
     } catch (err) {
+      this._lastError = String(err?.message || err);
       if (!this._loggedTickErr) {
         this._loggedTickErr = true;
         console.error('[Gimme-TV] Render frame error:', err);
@@ -11182,5 +11283,10 @@ export class DreamscapeEngine {
     if (this.renderer.domElement && this.renderer.domElement.parentNode) {
       this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
     }
+    if (this._obs2dCanvas && this._obs2dCanvas.parentNode) {
+      this._obs2dCanvas.parentNode.removeChild(this._obs2dCanvas);
+    }
+    this._obs2dCtx = null;
+    this._obs2dCanvas = null;
   }
 }
