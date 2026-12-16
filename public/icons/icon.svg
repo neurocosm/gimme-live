@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="spaceBg" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#0b132b" />
+      <stop offset="55%" stop-color="#050816" />
+      <stop offset="100%" stop-color="#03050e" />
+    </radialGradient>
+    <linearGradient id="armGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#818cf8" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.08" />
+    </linearGradient>
+    <linearGradient id="armCyan" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.92" />
+      <stop offset="55%" stop-color="#a78bfa" stop-opacity="0.68" />
+      <stop offset="100%" stop-color="#fde68a" stop-opacity="0.10" />
+    </linearGradient>
+    <radialGradient id="planetBody" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="35%" stop-color="#1d6f8a" />
+      <stop offset="72%" stop-color="#1e245c" />
+      <stop offset="100%" stop-color="#0c1030" />
+    </radialGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.95" />
+      <stop offset="35%" stop-color="#fde68a" stop-opacity="0.95" />
+      <stop offset="68%" stop-color="#fef3c7" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#67e8f9" stop-opacity="0.95" />
+    </linearGradient>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep cosmic backdrop -->
+  <rect width="512" height="512" fill="url(#spaceBg)" />
+
+  <!-- Subtle starfield dust -->
+  <g fill="#e0f2fe" opacity="0.75">
+    <circle cx="106" cy="128" r="2.2" />
+    <circle cx="404" cy="118" r="2.0" />
+    <circle cx="428" cy="276" r="1.8" />
+    <circle cx="88" cy="312" r="2.2" />
+    <circle cx="152" cy="406" r="1.8" />
+    <circle cx="372" cy="396" r="2.4" />
+    <circle cx="242" cy="84" r="1.6" />
+    <circle cx="294" cy="430" r="1.6" />
+  </g>
+
+  <!-- Luminous swirling spiral galaxy arms -->
+  <g fill="none" stroke-linecap="round" filter="url(#softGlow)">
+    <path d="M 256 256 C 218 172, 326 112, 388 188 C 438 250, 396 368, 296 396" stroke="url(#armGold)" stroke-width="18" opacity="0.82" />
+    <path d="M 256 256 C 294 340, 186 400, 124 324 C 74 262, 116 144, 216 116" stroke="url(#armCyan)" stroke-width="18" opacity="0.82" />
+    <path d="M 256 256 C 174 232, 146 132, 232 98 C 314 66, 404 128, 418 228" stroke="url(#armCyan)" stroke-width="11" opacity="0.62" />
+    <path d="M 256 256 C 338 280, 366 380, 280 414 C 198 446, 108 384, 94 284" stroke="url(#armGold)" stroke-width="11" opacity="0.62" />
+  </g>
+
+  <!-- Back half of tilted planet rings -->
+  <g transform="rotate(-24 256 256)" fill="none">
+    <path d="M 110 256 A 146 42 0 0 1 402 256" stroke="url(#ringGrad)" stroke-width="12" opacity="0.82" />
+    <path d="M 128 256 A 128 34 0 0 1 384 256" stroke="#7dd3fc" stroke-width="4" opacity="0.7" />
+  </g>
+
+  <!-- Central banded ringed planet sphere -->
+  <circle cx="256" cy="256" r="76" fill="url(#planetBody)" stroke="#bae6fd" stroke-width="4.5" filter="url(#softGlow)" />
+
+  <!-- Front half of tilted planet rings crossing in front of sphere -->
+  <g transform="rotate(-24 256 256)" fill="none" filter="url(#softGlow)">
+    <path d="M 110 256 A 146 42 0 0 0 402 256" stroke="url(#ringGrad)" stroke-width="13" opacity="0.96" />
+    <path d="M 128 256 A 128 34 0 0 0 384 256" stroke="#fef3c7" stroke-width="4.5" opacity="0.92" />
+  </g>
+</svg>

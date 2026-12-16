@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="referrer" content="no-referrer">
+  <title>Gimme TV — Ambient Art & HUD Screensaver</title>
+  <meta name="description" content="Ambient Art & Ambient HUD Screensaver PWA tailored for Google TV and landscape displays">
+  <meta property="og:title" content="Gimme TV — Ambient Art & HUD Screensaver">
+  <meta property="og:description" content="Ambient Art & Ambient HUD Screensaver PWA tailored for Google TV and landscape displays">
+
+  <!-- PWA Manifest & App Identity -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <meta name="theme-color" content="#040613">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Gimme TV">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- Dual-Buffer Artwork Stage (Section 2.1 of Architecture Guide) -->
+  <main id="stage" aria-label="Ambient Artwork Stage">
+    <!-- Buffer Layer A (Populated synchronously on boot with randomized starter) -->
+    <div id="layer-a" class="artwork-layer active" aria-hidden="false">
+      <div class="art-backdrop" id="backdrop-a"></div>
+      <img id="artwork-a" class="art-foreground" alt="Ambient Artwork" />
+    </div>
+
+    <!-- Buffer Layer B (Staging Buffer) -->
+    <div id="layer-b" class="artwork-layer" aria-hidden="true">
+      <div class="art-backdrop" id="backdrop-b"></div>
+      <img id="artwork-b" class="art-foreground" alt="Ambient Artwork" />
+    </div>
+
+    <!-- Edge Ambient Vignette Overlay -->
+    <div class="stage-vignette" aria-hidden="true"></div>
+
+    <!-- Alternate Generative Three.js Dreamscape Layer (toggled via lower-right HUD dot) -->
+    <div id="dreamscape-stage" class="dreamscape-stage" aria-hidden="true"></div>
+  </main>
+
+  <!-- Bottom-Left Minimal Artwork Attribution -->
+  <div id="artwork-caption" class="artwork-caption" aria-live="polite">
+    <span id="hud-art-title" class="caption-title"></span>
+    <span id="hud-art-artist-wrap" class="caption-meta" style="display: none;"><span class="caption-sep">—</span><span id="hud-art-artist"></span><span id="hud-art-year-wrap" style="display: none;">, <span id="hud-art-year"></span></span></span>
+    <span id="hud-art-source-wrap" class="caption-source" style="display: none;"><span class="caption-dot">·</span><span id="hud-art-source-name"></span></span>
+  </div>
+
+  <!-- Bottom-Left Minimal Rotating Dreamscape Mode Title (shown only in Dreamscape Mode) -->
+  <div id="dreamscape-title" class="dreamscape-title" aria-live="polite" aria-hidden="true">
+    <span id="dreamscape-mode-name" class="dreamscape-mode-name">AETHER</span>
+    <span class="caption-dot">·</span>
+    <span id="dreamscape-subtitle" class="dreamscape-subtitle">Astral Horizon</span>
+  </div>
+
+  <!-- Floating Right-Hand Narrow Stacked Ambient HUD -->
+  <aside class="floating-hud" aria-label="Ambient Information HUD">
+    <span id="wake-status-dot" class="wake-corner-dot" title="Display Wake Lock Active" aria-label="Display Wake Lock Active"></span>
+
+    <!-- 1. Time Block (Hours:Minutes with Stacked AM/PM and Seconds) -->
+    <section class="hud-time-section">
+      <div class="time-row">
+        <span id="hud-time-digits" class="time-digits">--:--</span>
+        <div class="time-sub-stack">
+          <span id="hud-time-period" class="time-period">--</span>
+          <span id="hud-time-seconds" class="time-seconds">--</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Day & Date Block -->
+    <section class="hud-date-section">
+      <div id="hud-day" class="day-text">Loading...</div>
+      <div id="hud-date" class="date-text">---</div>
+    </section>
+
+    <hr class="hud-divider">
+
+    <!-- 3. Geolocation & Short Weather Condition -->
+    <section class="hud-location-condition-section">
+      <div class="location-tag">
+        <svg class="location-pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a8 8 0 0 0-8 8c0 5.4 7.05 11.5 7.35 11.76a1 1 0 0 0 1.3 0C12.95 21.5 20 15.4 20 10a8 8 0 0 0-8-8z"></path>
+          <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        <span id="hud-location-name">WALTHAM, MA</span>
+      </div>
+      <div class="condition-badge">
+        <span id="hud-condition-icon" class="condition-icon">☁️</span>
+        <span id="hud-weather-condition" class="condition-text">OVERCAST</span>
+      </div>
+    </section>
+
+    <!-- 4. Hero Temperature -->
+    <section class="hud-temp-section">
+      <div class="temp-hero">
+        <span id="hud-weather-temp" class="temp-number">--</span>
+        <span class="temp-degree-unit">°F</span>
+      </div>
+    </section>
+
+    <!-- 5. Atmospheric Information Stack -->
+    <section class="hud-atmospheric-section">
+      <!-- Humidity -->
+      <div class="atmo-row">
+        <svg class="atmo-icon droplet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+        </svg>
+        <span id="hud-weather-humidity" class="atmo-val">--%</span>
+      </div>
+
+      <!-- UV Index (Mint/Teal Accent) -->
+      <div class="atmo-row uv-row">
+        <svg class="atmo-icon uv-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path>
+          <path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path>
+          <path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path>
+          <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <span id="hud-weather-uv" class="atmo-val uv-val">--<span class="atmo-unit">uv</span></span>
+      </div>
+
+      <!-- Barometric Pressure -->
+      <div class="atmo-row">
+        <svg class="atmo-icon gauge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="m14 10-3 3"></path>
+          <path d="M12 6v1"></path>
+          <path d="M18 12h-1"></path>
+          <path d="M6 12h1"></path>
+        </svg>
+        <span id="hud-weather-pressure" class="atmo-val">--<span class="atmo-unit"> in</span></span>
+      </div>
+    </section>
+
+    <hr class="hud-divider">
+
+    <!-- 6. Build Versioning Stamp & PWA Controls -->
+    <footer class="hud-footer">
+      <button id="hud-build-stamp" class="build-stamp-btn" title="Tap to check for updates" aria-label="Version. Tap to check for updates">v1.12152026.2026</button>
+      <button id="pwa-install-btn" class="pwa-install-btn" title="Install Gimme TV as PWA" style="display: none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>Install</span>
+      </button>
+    </footer>
+
+    <!-- Lower-Right Mirror Mode Dot (Opposite top-right green wake dot — tap to toggle Dreamscape world) -->
+    <button
+      id="mode-toggle-dot"
+      class="mode-corner-dot-btn"
+      type="button"
+      title="Switch to Generative Dreamscape Mode (M)"
+      aria-label="Toggle Generative Dreamscape Mode"
+      aria-pressed="false"
+    >
+      <span class="mode-corner-dot" aria-hidden="true"></span>
+    </button>
+  </aside>
+
+  <!-- Fallback Three.js import map for static raw-branch hosting (replaced locally in dev & stripped by Vite build) -->
+  <script type="importmap" id="three-importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
