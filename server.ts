@@ -164,7 +164,7 @@ async function createApp() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[Dreamscape Live] Server listening on http://0.0.0.0:${PORT} (${IS_PROD ? 'production' : 'development'})`);
+    console.log(`[Gimme-TV] Server listening on http://0.0.0.0:${PORT} (${IS_PROD ? 'production' : 'development'})`);
   });
 }
 

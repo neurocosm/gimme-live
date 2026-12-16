@@ -1,6 +1,6 @@
 /**
- * Dreamscape Live — Standalone Generative Broadcast Launcher
- * Boots the 3-layer procedural WebGL Dreamscape immediately with OBS-friendly
+ * Gimme-TV — Standalone Generative Broadcast Launcher
+ * Boots the 3-layer procedural WebGL engine immediately with OBS-friendly
  * URL query controls, invisible operator keyboard shortcuts, and cursor auto-hide.
  */
 
@@ -10,7 +10,7 @@ import { DreamscapeEngine } from './dreamscape.js';
  * Current Application Build Version
  * Format: v1.MMDDYYYY.HHmm (Eastern Time — America/New_York)
  */
-export const APP_BUILD_VERSION = 'v1.12152026.2121';
+export const APP_BUILD_VERSION = 'v1.12152026.2159';
 
 // Parse clean OBS / display URL query parameters
 function parseBroadcastConfig() {

@@ -1,5 +1,5 @@
 /**
- * Dreamscape Live — Three.js Multi-Layer Generative Dreamscape Engine
+ * Gimme-TV — Three.js Multi-Layer Generative Visual Engine
  * Combines 28 full-screen morphing GLSL procedural canvases, 13 modular atmospheric
  * middle layers, and 23 translucent 3D subjects driven by a polyrhythmic 4-clock
  * shuffle engine, 12 contrasting Cosine Color Palettes, and silent dynamic resolution scaling.

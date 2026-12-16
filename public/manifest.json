@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Dreamscape Live — Generative Ambient Broadcast",
-  "short_name": "Dreamscape Live",
-  "description": "Standalone 3-layer procedural WebGL Dreamscape designed for 24/7 live broadcasting and pure ambient display",
+  "name": "Gimme-TV — Generative Ambient Broadcast",
+  "short_name": "Gimme-TV",
+  "description": "Standalone 3-layer procedural WebGL ambient art broadcast designed for 24/7 live streaming and pure ambient display",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

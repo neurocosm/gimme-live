@@ -1,12 +1,12 @@
 /**
- * Dreamscape Live — Service Worker
+ * Gimme-TV — Service Worker
  * Minimal shell caching for PWA icons & hashed production bundles.
  * Navigation requests pass through natively so displays and broadcast sources
  * never get stuck behind a stale HTML cache.
  */
 
-const BUILD_VERSION = 'v1.12152026.2121';
-const SHELL_CACHE = `dreamscape-live-shell-${BUILD_VERSION}`;
+const BUILD_VERSION = 'v1.12152026.2159';
+const SHELL_CACHE = `gimme-tv-shell-${BUILD_VERSION}`;
 
 const SHELL_ASSETS = [
   './manifest.json',

@@ -1,6 +1,6 @@
 {
-  "name": "dreamscape-live",
-  "description": "Standalone 3-layer procedural WebGL Dreamscape designed for 24/7 live broadcasting and pure ambient display",
+  "name": "gimme-tv",
+  "description": "Standalone 3-layer procedural WebGL ambient art broadcast designed for 24/7 live streaming and pure ambient display",
   "permissions": [],
   "capabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
